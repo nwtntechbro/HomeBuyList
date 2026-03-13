@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>NWTN 🍳 bachelor CRUD · smart checklist</title>
+    <!-- Font Awesome + SweetAlert2 (clean modern popups) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            background: #f0f5fa; padding: 16px 12px 30px; color: #1d2c3a;
+        }
+        .app-wrapper { max-width: 720px; margin: 0 auto; }
+
+        .top-bar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            background: white; padding: 16px 20px; border-radius: 38px;
+            box-shadow: 0 8px 20px rgba(0,30,60,0.06); margin-bottom: 18px;
+        }
+        .top-bar h1 { font-size: 1.6rem; font-weight: 600; display: flex; gap: 8px; }
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, .btn-like {
+            background: white; border: none; padding: 8px 16px; border-radius: 40px;
+            font-weight: 500; box-shadow: 0 2px 8px rgba(0,0,0,0.02); cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dae3ef;
+        }
+        button.primary { background: #1c4f7c; color: white; border: none; box-shadow: 0 6px 12px #1c4f7c40; }
+        button:active { background: #dee9f4; }
+        button.primary:active { background: #123a5a; }
+
+        .summary-panel {
+            background: white; border-radius: 40px; padding: 16px 22px; margin-bottom: 18px;
+            display: flex; flex-wrap: wrap; gap: 20px 35px; border: 1px solid #deeaf7;
+        }
+        .stat { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
+
+        .tabs {
+            display: flex; gap: 5px; background: white; padding: 6px; border-radius: 60px;
+            margin-bottom: 20px; flex-wrap: wrap; box-shadow: 0 4px 12px #c5d6ea40;
+        }
+        .tab {
+            flex: 1 0 auto; text-align: center; padding: 10px 6px; border-radius: 40px;
+            font-weight: 500; background: #edf3fa; color: #1f4970; cursor: pointer;
+            transition: 0.15s; min-width: 70px;
+        }
+        .tab.active { background: #1c4f7c; color: white; }
+
+        .add-section {
+            background: white; border-radius: 50px; padding: 14px 18px; margin-bottom: 30px;
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            border: 1px solid #cfdef2;
+        }
+        .add-section input, .add-section select {
+            flex: 2 1 160px; padding: 12px 18px; border: 1px solid #c0d2e9; border-radius: 40px;
+            font-size: 1rem; background: #fbfeff;
+        }
+        .add-section button {
+            flex: 0 1 auto; background: #1c4f7c; color: white; padding: 12px 26px;
+            border-radius: 40px; font-weight: 600; white-space: nowrap;
+        }
+
+        .list-container {
+            background: white; border-radius: 44px; padding: 12px 10px;
+            box-shadow: 0 16px 32px -10px rgba(20,50,85,0.1); border: 1px solid #e1ecf9;
+        }
+        .list-header {
+            display: flex; justify-content: space-between; padding: 6px 14px 14px;
+            font-weight: 600; color: #1b4a75; border-bottom: 2px dashed #c1d5ef;
+        }
+        .item-row {
+            display: flex; align-items: center; gap: 8px; background: #f6faff;
+            padding: 12px 16px; margin: 8px 0; border-radius: 50px;
+            border: 1px solid #ddeafc; flex-wrap: wrap;
+        }
+        .item-row.bought { opacity: 0.6; background: #ecf3fa; }
+        .item-name { flex: 3 1 160px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+        .priority-badge {
+            font-size: 0.7rem; padding: 4px 12px; border-radius: 30px; font-weight: 600;
+            background: #e7f0fa; color: #1a4a7a;
+        }
+        .urgent { background: #ffe3d4; color: #aa3f0a; border-left: 3px solid #f07c3c; }
+        .medium { background: #fff2cf; color: #866312; }
+        .later { background: #deedfc; color: #1661a3; }
+
+        .item-actions {
+            display: flex; gap: 5px; margin-left: auto; flex-wrap: wrap;
+        }
+        .icon-btn {
+            background: transparent; border: none; font-size: 1.3rem; width: 40px; height: 40px;
+            border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; color: #2a537b; border: 1px solid #c1d5f0;
+        }
+        .icon-btn.buy-toggle { color: #1f8b4c; border-color: #b0dabb; }
+        .empty-message { text-align: center; color: #7f9ec0; padding: 40px; }
+
+        footer { font-size: 0.8rem; color: #5b7ea3; margin-top: 30px; text-align: center; }
+
+        @media (max-width: 480px) {
+            .item-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="top-bar">
+        <h1><i class="fas fa-list-check" style="color:#2266a8;"></i> Bachelor Home Buy List</h1>
+        <div class="btn-group">
+            <!-- <button id="resetDemoBtn"><i class="fas fa-copy"></i> demo</button> -->
+            <button id="clearBoughtBtn" class="primary"><i class="fas fa-check-double"></i> clear bought</button>
+        </div>
+    </div>
+
+    <!-- stats summary -->
+    <div class="summary-panel">
+        <span class="stat"><i class="fas fa-list"></i> total: <span id="totalCount">0</span></span>
+        <span class="stat"><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> urgent: <span id="urgentCount">0</span></span>
+        <span class="stat"><i class="fas fa-check-circle" style="color:#2b9348;"></i> bought: <span id="boughtCount">0</span></span>
+    </div>
+
+    <!-- filter tabs -->
+    <div class="tabs" id="filterTabs">
+        <div class="tab active" data-filter="all">📋 All</div>
+        <div class="tab" data-filter="urgent">⚡ Urgent</div>
+        <div class="tab" data-filter="medium">🟡 Medium</div>
+        <div class="tab" data-filter="later">🔵 Later</div>
+        <div class="tab" data-filter="bought">✅ Bought</div>
+    </div>
+
+    <!-- add item row -->
+    <div class="add-section">
+        <input type="text" id="newItemName" placeholder="e.g., frying pan, mop ...">
+        <select id="newPriority">
+            <option value="urgent">🔴 Urgent</option>
+            <option value="medium" selected>🟡 Medium</option>
+            <option value="later">🔵 Later</option>
+        </select>
+        <button id="addItemBtn"><i class="fas fa-plus-circle"></i> Add</button>
+    </div>
+
+    <!-- dynamic list -->
+    <div class="list-container">
+        <div class="list-header"><span>Items</span><span>priority</span></div>
+        <div id="itemsList"></div>
+    </div>
+    <footer>✨ tap ✓ to toggle bought · all actions use friendly popups</footer>
+</div>
+
+<!-- firebase sdk -->
+<script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js';
+    import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, query, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js';
+    // Swal is global from CDN
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBGHY2I6O7vU9RjX9EczC-ZUxHj7wrGBhE",
+        authDomain: "budgetbachelorstarterlist.firebaseapp.com",
+        projectId: "budgetbachelorstarterlist",
+        storageBucket: "budgetbachelorstarterlist.firebasestorage.app",
+        messagingSenderId: "627117021247",
+        appId: "1:627117021247:web:b3656c114077392933c08a",
+        measurementId: "G-7PEX8Y2W17"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const itemsCollection = collection(db, 'checklistItems');
+
+    let allItems = [];
+    let currentFilter = 'all';
+
+    // DOM elements
+    const itemsDiv = document.getElementById('itemsList');
+    const totalSpan = document.getElementById('totalCount');
+    const urgentSpan = document.getElementById('urgentCount');
+    const boughtSpan = document.getElementById('boughtCount');
+    const filterTabs = document.querySelectorAll('.tab');
+    const addBtn = document.getElementById('addItemBtn');
+    const newName = document.getElementById('newItemName');
+    const newPriority = document.getElementById('newPriority');
+    const resetBtn = document.getElementById('resetDemoBtn');
+    const clearBoughtBtn = document.getElementById('clearBoughtBtn');
+
+    // ---------- realtime listener ----------
+    const q = query(itemsCollection, orderBy('createdAt', 'desc'));
+    onSnapshot(q, (snapshot) => {
+        allItems = [];
+        snapshot.forEach(docSnap => allItems.push({ id: docSnap.id, ...docSnap.data() }));
+        updateStatsAndRender();
+    }, async (err) => {
+        console.warn(err);
+        await Swal.fire({ icon:'error', title:'Firebase error', text:'Using fallback demo mode (offline)', confirmButtonColor:'#1c4f7c' });
+        if (allItems.length === 0) loadDefaultItems();
+    });
+
+    // ---------- filter logic ----------
+    function filterItems() {
+        let filtered = [...allItems];
+        if (currentFilter === 'urgent') filtered = filtered.filter(i => i.priority === 'urgent' && !i.bought);
+        else if (currentFilter === 'medium') filtered = filtered.filter(i => i.priority === 'medium' && !i.bought);
+        else if (currentFilter === 'later') filtered = filtered.filter(i => i.priority === 'later' && !i.bought);
+        else if (currentFilter === 'bought') filtered = filtered.filter(i => i.bought);
+        else filtered = filtered.filter(i => !i.bought); // 'all' pending
+        return filtered;
+    }
+
+    function updateStatsAndRender() {
+        const total = allItems.length;
+        const urgent = allItems.filter(i => i.priority === 'urgent' && !i.bought).length;
+        const bought = allItems.filter(i => i.bought).length;
+        totalSpan.innerText = total;
+        urgentSpan.innerText = urgent;
+        boughtSpan.innerText = bought;
+        renderList();
+    }
+
+    function renderList() {
+        const filtered = filterItems();
+        if (!filtered.length) {
+            itemsDiv.innerHTML = `<div class="empty-message"><i class="fas fa-box-open"></i> no items · add or use demo</div>`;
+            return;
+        }
+        let html = '';
+        filtered.forEach(item => {
+            const priorityCls = item.priority === 'urgent' ? 'urgent' : (item.priority === 'medium' ? 'medium' : 'later');
+            const boughtCls = item.bought ? 'bought' : '';
+            const icon = item.bought ? 'fa-circle-check' : 'fa-circle';
+            html += `
+                <div class="item-row ${boughtCls}" data-id="${item.id}">
+                    <span class="item-name"><i class="fas ${icon}" style="color:${item.bought ? '#2b9348' : '#9cb9d9'}"></i> ${escapeHtml(item.name)}</span>
+                    <span class="priority-badge ${priorityCls}">${item.priority}</span>
+                    <div class="item-actions">
+                        <button class="icon-btn buy-toggle" data-action="toggle"><i class="fas ${item.bought ? 'fa-rotate-left' : 'fa-check'}"></i></button>
+                        <button class="icon-btn" data-action="changePriority"><i class="fas fa-tag"></i></button>
+                        <button class="icon-btn" data-action="delete"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            `;
+        });
+        itemsDiv.innerHTML = html;
+    }
+
+    function escapeHtml(t) {
+        return String(t).replace(/[&<>"]/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m]));
+    }
+
+    // ---------- ACTION HANDLER with SweetAlert2 popups ----------
+    itemsDiv.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        e.preventDefault();
+        const row = btn.closest('.item-row');
+        if (!row) return;
+        const id = row.dataset.id;
+        const item = allItems.find(i => i.id === id);
+        if (!item) return;
+
+        const action = btn.dataset.action;
+
+        if (action === 'toggle') {
+            // toggle bought with a small toast feedback
+            await updateDoc(doc(db, 'checklistItems', id), { bought: !item.bought });
+            Swal.fire({ icon: 'success', title: item.bought ? 'marked NOT bought' : 'marked bought', toast: true, position: 'top-end', showConfirmButton: false, timer: 1300 });
+        }
+        else if (action === 'delete') {
+            const result = await Swal.fire({
+                title: 'Delete item?',
+                text: `"${item.name}" will be removed permanently`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete'
+            });
+            if (result.isConfirmed) {
+                await deleteDoc(doc(db, 'checklistItems', id));
+                Swal.fire({ icon: 'success', title: 'Deleted', toast: true, position: 'top-end', timer: 1300, showConfirmButton: false });
+            }
+        }
+        else if (action === 'changePriority') {
+            // beautiful popup with radio (urgent/medium/later)
+            const { value: newPrio } = await Swal.fire({
+                title: `Change priority for: ${item.name}`,
+                input: 'radio',
+                inputOptions: { urgent: '🔴 Urgent', medium: '🟡 Medium', later: '🔵 Later' },
+                inputValue: item.priority,
+                showCancelButton: true,
+                confirmButtonColor: '#1c4f7c',
+                cancelButtonColor: '#aaa',
+                inputValidator: (value) => !value && 'select one option'
+            });
+            if (newPrio && ['urgent','medium','later'].includes(newPrio)) {
+                await updateDoc(doc(db, 'checklistItems', id), { priority: newPrio });
+                Swal.fire({ icon: 'success', title: `Priority → ${newPrio}`, toast: true, position: 'top-end', timer: 1300 });
+            }
+        }
+    });
+
+    // ---------- add new item with validation ----------
+    addBtn.addEventListener('click', async () => {
+        const name = newName.value.trim();
+        if (!name) {
+            Swal.fire({ icon: 'warning', title: 'Empty?', text: 'please enter item name', confirmButtonColor: '#1c4f7c' });
+            return;
+        }
+        const priority = newPriority.value;
+        try {
+            await addDoc(itemsCollection, { name, priority, bought: false, createdAt: new Date().toISOString() });
+            newName.value = '';
+            newPriority.value = 'medium';
+            Swal.fire({ icon: 'success', title: 'added', toast: true, position: 'top-end', timer: 1200 });
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'Firebase error', text: e.message });
+        }
+    });
+    newName.addEventListener('keypress', e => { if(e.key === 'Enter') addBtn.click(); });
+
+    // ---------- filter tabs ----------
+    filterTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            filterTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentFilter = tab.dataset.filter;
+            renderList();
+        });
+    });
+
+    // ---------- load default (demo) items ----------
+    async function loadDefaultItems() {
+        const defaultList = [
+            { name:'Frying pan', priority:'urgent' }, { name:'Cooking pot (medium)', priority:'urgent' },
+            { name:'Cutting board', priority:'urgent' }, { name:'Broom', priority:'urgent' },
+            { name:'Bucket', priority:'urgent' }, { name:'Mattress', priority:'urgent' },
+            { name:'Pillow', priority:'urgent' }, { name:'Spice containers', priority:'medium' },
+            { name:'Rice container (big)', priority:'medium' }, { name:'Dish rack', priority:'later' },
+            { name:'Iron box', priority:'later' }, { name:'Cloth hangers', priority:'medium' },
+            { name:'Extension cord', priority:'urgent' }
+        ];
+        for (let it of defaultList) {
+            try { await addDoc(itemsCollection, { name:it.name, priority:it.priority, bought:false, createdAt: new Date().toISOString() }); }
+            catch (e) {}
+        }
+        Swal.fire({ icon: 'success', title: 'demo items added', toast: true, position: 'top-end', timer: 1500 });
+    }
+    resetBtn.addEventListener('click', loadDefaultItems);
+
+    // ---------- clear bought items (with confirmation) ----------
+    clearBoughtBtn.addEventListener('click', async () => {
+        const boughtItems = allItems.filter(i => i.bought);
+        if (!boughtItems.length) {
+            Swal.fire({ icon: 'info', title: 'no bought items', confirmButtonColor: '#1c4f7c' });
+            return;
+        }
+        const result = await Swal.fire({
+            title: `Delete ${boughtItems.length} bought items?`,
+            text: 'This cannot be undone',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'clear all'
+        });
+        if (result.isConfirmed) {
+            const batch = writeBatch(db);
+            boughtItems.forEach(item => batch.delete(doc(db, 'checklistItems', item.id)));
+            await batch.commit();
+            Swal.fire({ icon: 'success', title: 'bought items cleared', toast: true, position: 'top-end', timer: 1500 });
+        }
+    });
+
+    // optional: initial check if empty -> ask to load demo
+    
+</script>
+</body>
+</html>
